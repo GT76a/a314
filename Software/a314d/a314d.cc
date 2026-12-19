@@ -1591,8 +1591,35 @@ static void remove_channel_if_not_associated_and_empty_pq(int channel_id)
     }
 }
 
+static void reset_unknown_channel(int ptype, int channel_id)
+{
+    // DATA or EOS on a channel that this a314d does not know. Happens when
+    // a314d was restarted while an Amiga program (e.g. the a314fs handler)
+    // still had a stream open and did not get the RESET. Without an answer
+    // the Amiga program waits forever, so tell it the stream is gone.
+    if (ptype != PKT_DATA && ptype != PKT_EOS)
+        return;
+
+    for (auto &ch : channels)
+        if (ch.channel_id == channel_id)
+            return;
+
+    logger_info("Packet type %d on unknown channel %d, sending RESET\n", ptype, channel_id);
+
+    channels.emplace_back();
+    auto &ch = channels.back();
+    ch.channel_id = channel_id;
+    ch.association = nullptr;
+    ch.stream_id = 0;
+    ch.got_eos_from_ami = false;
+    ch.got_eos_from_client = false;
+    create_and_enqueue_packet(&ch, PKT_RESET, nullptr, 0);
+}
+
 static void handle_received_pkt(int ptype, int channel_id, uint8_t *data, int plen)
 {
+    reset_unknown_channel(ptype, channel_id);
+
     if (ptype == PKT_CONNECT)
         handle_pkt_connect(channel_id, data, plen);
     else if (ptype == PKT_DATA)

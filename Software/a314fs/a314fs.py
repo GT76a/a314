@@ -214,7 +214,10 @@ class ObjectLock(object):
 
 locks = {}
 
-next_key = 1
+# Start at a random key: after a restart of a314d the Amiga still holds
+# locks with keys of the previous a314fs.py. Counting from 1 again would
+# hand out the same numbers for other objects; old keys must stay unknown.
+next_key = (struct.unpack('>I', os.urandom(4))[0] & 0x3fffffff) + 1
 
 def get_key():
     global next_key
@@ -496,7 +499,7 @@ def process_examine_fh(arg1):
     return struct.pack('>HHHhIIIII', 1, 0, 666, type_, size, protection, days, mins, ticks) + fn + comment
 
 
-next_fp = 1
+next_fp = (struct.unpack('>I', os.urandom(4))[0] & 0x3fffffff) + 1  # see next_key
 
 open_file_handles = {}
 
